@@ -12,6 +12,8 @@ const Codes = lazy(() => import('../custom/Codes'));
 const Misc = lazy(() => import('../custom/Misc'));
 const PdfX = lazy(() => import('../custom/PdfExtra'));
 const Secure = lazy(() => import('../custom/PdfSecure'));
+const Office = lazy(() => import('../custom/OfficeToPdf'));
+const Latex = lazy(() => import('../custom/LatexEditor'));
 const Photo = lazy(() => import('../custom/PhotoEditor'));
 const PdfEdit = lazy(() => import('../custom/PdfEditor'));
 const Studio = lazy(() => import('../custom/PdfStudio'));
@@ -117,6 +119,12 @@ export const extraTools: Tool[] = [
   mk(Studio, 'pdf', 'pdf-studio', 'PDF Studio', 'Combine, reorder, rotate and watermark pages in one workspace', {}, ['organize', 'merge']),
   mk(Data, 'data', 'csv-studio', 'CSV Studio', 'Explore, profile, clean, sort and export tabular data', { mode: 'csv' }, ['spreadsheet', 'table']),
   mk(Data, 'developer', 'json-studio', 'JSON Studio', 'One workspace to tidy JSON and view it as a tree, YAML or types', { mode: 'json' }),
+  mk(Fx, 'images', 'remove-background', 'Remove Background', 'Erase a plain backdrop behind a logo, product or signature', { fx: 'bgremove' }, ['transparent', 'cut out', 'remove solid background']),
+  mk(PdfX, 'pdf', 'pdf-images', 'Extract PDF Images', 'Pull out the pictures stored inside a PDF at full resolution', { mode: 'images' }, ['save images']),
+  mk(Office, 'pdf', 'docx-to-pdf', 'Word to PDF', 'Turn a Word file into a printable PDF with selectable text', { mode: 'docx' }, ['docx', 'doc']),
+  mk(Office, 'pdf', 'pptx-to-pdf', 'PowerPoint to PDF', 'Put each PowerPoint slide on its own PDF page', { mode: 'pptx' }, ['pptx', 'slides']),
+  mk(Office, 'pdf', 'xlsx-to-pdf', 'Excel to PDF', 'Print spreadsheet sheets or CSV data as PDF tables', { mode: 'xlsx' }, ['xlsx', 'csv', 'spreadsheet']),
+  mk(Latex, 'text', 'latex-editor', 'LaTeX Editor', 'Write LaTeX with maths and export a printable page', {}, ['tex', 'equation', 'math']),
   mk(Secure, 'security', 'pdf-protect', 'Protect PDF', 'Add a password with AES-256 encryption', { mode: 'protect' }, ['encrypt', 'lock']),
   mk(Secure, 'security', 'pdf-unlock', 'Unlock PDF', 'Remove the password from a PDF you can open', { mode: 'unlock' }, ['decrypt', 'remove password']),
   mk(Secure, 'security', 'pdf-change-password', 'Change PDF Password', 'Swap the password on a protected PDF', { mode: 'change' }),

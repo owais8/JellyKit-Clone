@@ -142,6 +142,22 @@ const ASPECT: Record<string, number> = { Original: 0, '1:1': 1, '4:3': 4 / 3, '3
 const SOCIAL = ['Instagram post 1080x1080', 'Instagram portrait 1080x1350', 'Instagram story 1080x1920', 'X post 1600x900', 'X header 1500x500', 'LinkedIn post 1200x627', 'LinkedIn banner 1584x396', 'YouTube thumbnail 1280x720', 'YouTube banner 2560x1440', 'Facebook post 1200x630', 'Pinterest pin 1000x1500'];
 
 export const FX: Record<string, Fx> = {
+  bgremove: { alpha: true, params: [R('t', 'Tolerance', 28, 0, 150), R('f', 'Edge softness', 18, 0, 80), S('mode', 'Remove', ['Background touching the edges', 'That colour everywhere'])], apply: (s, p) => px(s, (d, w, h) => {
+    // The background is taken to be the most common colour around the border of the picture.
+    const counts = new Map<number, number[]>();
+    const tally = (i: number) => { const k = ((d[i] >> 3) << 10) | ((d[i + 1] >> 3) << 5) | (d[i + 2] >> 3), c = counts.get(k) || [0, 0, 0, 0]; c[0] += d[i]; c[1] += d[i + 1]; c[2] += d[i + 2]; c[3]++; counts.set(k, c); };
+    for (let x = 0; x < w; x++) { tally(x * 4); tally(((h - 1) * w + x) * 4); }
+    for (let y = 0; y < h; y++) { tally(y * w * 4); tally((y * w + w - 1) * 4); }
+    const top = [...counts.values()].sort((a, b) => b[3] - a[3])[0], bg = [top[0] / top[3], top[1] / top[3], top[2] / top[3]], t = Number(p.t), f = Number(p.f);
+    const dist = (i: number) => Math.hypot(d[i] - bg[0], d[i + 1] - bg[1], d[i + 2] - bg[2]);
+    if (p.mode !== 'Background touching the edges') { for (let i = 0; i < d.length; i += 4) { const ds = dist(i); if (ds <= t) d[i + 3] = 0; else if (ds < t + f) d[i + 3] *= (ds - t) / f; } return; }
+    const seen = new Uint8Array(w * h), stack = new Int32Array(w * h);
+    let n = 0;
+    const visit = (q: number) => { if (seen[q]) return; seen[q] = 1; const ds = dist(q * 4); if (ds <= t) { d[q * 4 + 3] = 0; stack[n++] = q; } else if (ds < t + f) d[q * 4 + 3] *= (ds - t) / f; };
+    for (let x = 0; x < w; x++) { visit(x); visit((h - 1) * w + x); }
+    for (let y = 0; y < h; y++) { visit(y * w); visit(y * w + w - 1); }
+    while (n) { const q = stack[--n], x = q % w, y = (q - x) / w; if (x > 0) visit(q - 1); if (x < w - 1) visit(q + 1); if (y > 0) visit(q - w); if (y < h - 1) visit(q + w); }
+  }) },
   laptop: { alpha: true, params: [S('theme', 'Body', ['Silver', 'Dark']), R('pad', 'Padding %', 6, 0, 25), C('bg', 'Background', '#dfe6f1')], apply: (s, p) => {
     const u = Math.max(8, Math.round(s.width / 60)), pad = Math.round((s.width * p.pad) / 100), bz = u * 1.3, lidW = s.width + bz * 2, lidH = s.height + bz * 2, baseW = lidW * 1.18, baseH = u * 1.7;
     const c = canvas(baseW + pad * 2, lidH + baseH + pad * 2), x = ctx2d(c), lx = pad + (baseW - lidW) / 2, dark = p.theme === 'Dark';

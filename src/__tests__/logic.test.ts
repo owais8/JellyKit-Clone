@@ -257,3 +257,75 @@ describe('robustness', () => {
     for (const t of tools) if (t.kind === 'calc') for (const v of [0, -5, 1e12]) expect(() => t.compute(Object.fromEntries(t.fields.map((f) => [f.key, v]))), t.id).not.toThrow();
   });
 });
+
+describe('LaTeX subset', () => {
+  it('converts document structure', async () => {
+    const { latexToHtml } = await import('../lib/latex');
+    const { html, warnings, title } = latexToHtml(String.raw`\documentclass{article}
+\title{My \LaTeX{} Paper}
+\begin{document}
+\maketitle
+\section{Intro}
+Some \textbf{bold} and \emph{soft} text with 5\% and a dash -- here.
+
+Second paragraph\footnote{A note.}.
+\subsection{Deeper}
+\begin{itemize}
+  \item One
+  \item Two
+\end{itemize}
+\begin{tabular}{lr}
+a & 1 \\
+b & 2 \\
+\end{tabular}
+\end{document}`);
+    expect(title).toBe('My LaTeX Paper');
+    expect(html).toContain('<h1>My LaTeX Paper</h1>');
+    expect(html).toMatch(/<h2 id="s1"><span class="num">1<\/span> Intro<\/h2>/);
+    expect(html).toMatch(/<h3 id="s2"><span class="num">1\.1<\/span> Deeper<\/h3>/);
+    expect(html).toContain('<b>bold</b>');
+    expect(html).toContain('<em>soft</em>');
+    expect(html).toContain('5%');
+    expect(html).toContain('–');
+    expect(html).toContain('<ul><li><p>One</p></li><li><p>Two</p></li></ul>');
+    expect((html.match(/<tr>/g) || []).length).toBe(2);
+    expect(html).toContain('<ol class="notes"><li>A note.</li></ol>');
+    expect(warnings).toEqual([]);
+  });
+  it('numbers equations and resolves references', async () => {
+    const { latexToHtml } = await import('../lib/latex');
+    const { html } = latexToHtml(String.raw`\begin{equation} a = b \label{eq:one} \end{equation} See \eqref{eq:one} and \ref{missing}.`);
+    expect(html).toContain('<span class="eqno">(1)</span>');
+    expect(html).toContain('See (1)');
+    expect(html).toContain('class="missing"');
+  });
+  it('builds MathML for common maths', async () => {
+    const { mathml } = await import('../lib/latex');
+    expect(mathml(String.raw`\frac{a}{b}`, false)).toContain('<mfrac><mrow><mi>a</mi></mrow><mrow><mi>b</mi></mrow></mfrac>');
+    expect(mathml('x^2_i', false)).toContain('<msubsup><mi>x</mi><mi>i</mi><mn>2</mn></msubsup>');
+    expect(mathml(String.raw`\sum_{i=1}^{n} i`, true)).toContain('<munderover><mo>∑</mo>');
+    expect(mathml(String.raw`\sqrt[3]{x}`, false)).toContain('<mroot>');
+    expect(mathml(String.raw`\alpha \leq 3.14`, false)).toContain('<mi>α</mi><mo>≤</mo><mn>3.14</mn>');
+    expect(mathml(String.raw`\begin{pmatrix} a & b \\ c & d \end{pmatrix}`, true)).toMatch(/<mtable><mtr><mtd><mi>a<\/mi><\/mtd><mtd><mi>b<\/mi><\/mtd><\/mtr><mtr>/);
+    expect(mathml(String.raw`\mathbb{R}`, false)).toContain('ℝ');
+    const seen: string[] = [];
+    mathml(String.raw`\notacommand`, false, (w) => seen.push(w));
+    expect(seen).toHaveLength(1);
+  });
+  it('reports what it cannot handle and survives broken input', async () => {
+    const { latexToHtml } = await import('../lib/latex');
+    expect(latexToHtml(String.raw`\weirdcommand{kept text}`).warnings).toContain('\\weirdcommand');
+    expect(latexToHtml(String.raw`\weirdcommand{kept text}`).html).toContain('kept text');
+    for (const bad of ['{', '}', '$', '$$', '\\', '\\begin{itemize}', '\\frac{', '\\begin{tabular}{l} a & ', '\\[ x^', '%']) expect(() => latexToHtml(bad), bad).not.toThrow();
+  });
+});
+
+describe('PDF image prediction', () => {
+  it('reverses PNG row filters', async () => {
+    const { unpredict } = await import('../tools/custom/PdfExtra');
+    // Two rows of three grey pixels. Row 1 uses Sub, row 2 uses Up.
+    expect([...unpredict(Uint8Array.from([1, 10, 5, 5, 2, 1, 1, 1]), 15, 1, 8, 3)]).toEqual([10, 15, 20, 11, 16, 21]);
+    expect([...unpredict(Uint8Array.from([10, 5, 5]), 2, 1, 8, 3)]).toEqual([10, 15, 20]);
+    expect([...unpredict(Uint8Array.from([7, 8]), 1, 1, 8, 2)]).toEqual([7, 8]);
+  });
+});
